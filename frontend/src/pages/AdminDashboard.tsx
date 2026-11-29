@@ -971,15 +971,6 @@ export default function AdminDashboard() {
 
         {/* ---------- CUSTOMERS ---------- */}
         <TabsContent value="customers" className="mt-6">
-          <div className="mb-4 flex justify-end">
-            <Button
-              onClick={() => openCustomerDialog("new")}
-              className="bg-gradient-to-r from-violet-500 to-cyan-400 text-white"
-              data-testid="admin-add-customer-button"
-            >
-              <Plus className="mr-1.5 size-4" /> Add customer
-            </Button>
-          </div>
           <div
             className="overflow-x-auto rounded-3xl border border-white/10 bg-[#121524]"
             data-testid="admin-customers-table"
