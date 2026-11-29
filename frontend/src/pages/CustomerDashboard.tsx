@@ -257,7 +257,7 @@ export default function CustomerDashboard() {
                 {past.map((b) => {
                   const completed = b.status === "confirmed" && new Date(b.date) < now;
                   return (
-                    <div key={b.id} className="relative">
+                    <div key={b.id} className="relative min-w-0">
                       {completed && (
                         <Link
                           to={`/concerts/${b.concert_id}#reviews`}
@@ -272,7 +272,7 @@ export default function CustomerDashboard() {
                         <img
                           src={b.poster_url}
                           alt=""
-                          className="size-14 rounded-xl object-cover"
+                          className="size-14 shrink-0 rounded-xl object-cover"
                         />
                         <div className="min-w-0 flex-1">
                           <p className="truncate font-semibold text-white">{b.concert_title}</p>
@@ -395,7 +395,7 @@ function BookingRow({
 
   return (
     <article
-      className="group relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#171b31] via-[#121625] to-[#0b111c] p-5 shadow-[0_18px_45px_rgba(0,0,0,0.2)]"
+      className="group relative min-w-0 overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-[#171b31] via-[#121625] to-[#0b111c] p-5 shadow-[0_18px_45px_rgba(0,0,0,0.2)]"
       data-testid={`booking-row-${b.ref}`}
     >
       <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-400" />

@@ -8,6 +8,7 @@ import {
   CreditCard,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   LockKeyhole,
   LogOut,
@@ -20,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/ui/password-input";
 import {
   Select,
   SelectContent,
@@ -48,6 +50,7 @@ export default function CardStudio() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const [pw, setPw] = useState({ current_password: "", new_password: "" });
   const tab = params.get("tab") === "profile" ? "profile" : "cards";
 
   const { data: cards = [], isLoading: cardsLoading } = useQuery({
@@ -90,6 +93,16 @@ export default function CardStudio() {
     },
     onError: (error) =>
       toast.error(error instanceof Error ? error.message : "Could not remove card"),
+  });
+
+  const savePassword = useMutation({
+    mutationFn: () => apiPost("/auth/change-password", pw),
+    onSuccess: () => {
+      toast.success("Password changed");
+      setPw({ current_password: "", new_password: "" });
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Password change failed"),
   });
 
   const copy = async (label: string, value: string) => {
@@ -204,6 +217,66 @@ export default function CardStudio() {
               Email <span className="float-right font-medium text-white">{me.email}</span>
             </p>
           </div>
+          <form
+            className="mt-6 rounded-2xl border border-white/10 bg-black/10 p-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              savePassword.mutate();
+            }}
+            data-testid="card-studio-password-form"
+          >
+            <h3 className="flex items-center gap-2 font-heading font-semibold text-white">
+              <KeyRound className="size-4 text-cyan-300" /> Change password
+            </h3>
+            <div className="mt-4 space-y-4">
+              <div>
+                <Label htmlFor="card-studio-current-password" className="text-slate-300">
+                  Current password
+                </Label>
+                <PasswordInput
+                  id="card-studio-current-password"
+                  autoComplete="current-password"
+                  value={pw.current_password}
+                  onChange={(e) => setPw({ ...pw, current_password: e.target.value })}
+                  placeholder="Enter your current password"
+                  wrapperClassName="mt-1.5"
+                  className="border-white/10 bg-[#171b2d] text-slate-100"
+                  visibilityLabel="current password"
+                  data-testid="card-studio-current-password-input"
+                />
+              </div>
+              <div>
+                <Label htmlFor="card-studio-new-password" className="text-slate-300">
+                  New password
+                </Label>
+                <PasswordInput
+                  id="card-studio-new-password"
+                  autoComplete="new-password"
+                  value={pw.new_password}
+                  onChange={(e) => setPw({ ...pw, new_password: e.target.value })}
+                  placeholder="Create a password with at least 8 characters"
+                  wrapperClassName="mt-1.5"
+                  className="border-white/10 bg-[#171b2d] text-slate-100"
+                  visibilityLabel="new password"
+                  data-testid="card-studio-new-password-input"
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={
+                  savePassword.isPending ||
+                  pw.current_password.length === 0 ||
+                  pw.new_password.length < 8
+                }
+                className="border-violet-400/40 text-violet-200 hover:bg-violet-500/10"
+                data-testid="card-studio-password-save-button"
+              >
+                {savePassword.isPending && <Loader2 className="mr-2 size-4 animate-spin" />} Update
+                password
+              </Button>
+            </div>
+          </form>
           <div className="mt-6 rounded-2xl border border-rose-400/15 bg-rose-400/[0.035] p-5">
             <h3 className="font-heading font-semibold text-white">End this session</h3>
             <p className="mt-1 text-sm text-slate-400">

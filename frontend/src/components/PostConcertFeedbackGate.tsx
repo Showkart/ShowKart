@@ -94,7 +94,7 @@ export default function PostConcertFeedbackGate() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="feedback-title"
-          className="w-full max-w-2xl overflow-hidden rounded-[2rem] border border-violet-300/20 bg-[#111525] shadow-[0_28px_100px_rgba(0,0,0,0.75)]"
+          className="w-full min-w-0 max-w-2xl overflow-hidden rounded-[2rem] border border-violet-300/20 bg-[#111525] shadow-[0_28px_100px_rgba(0,0,0,0.75)]"
           data-testid="post-concert-feedback-dialog"
         >
           <div className="relative overflow-hidden border-b border-white/10 p-5 sm:p-7">
