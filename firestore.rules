@@ -1,0 +1,603 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (matches Firebase Auth UID)
+    // Fields:
+    //   - id: string (required, immutable, == uid)
+    //   - full_name: string (required, 2..100 chars)
+    //   - email: string (required, valid email, <= 254 chars)
+    //   - mobile: string (required, 10..20 chars)
+    //   - role: string (required, 'customer' | 'admin' | 'card_manager'; 'customer' on self-create, immutable by owner)
+    //   - created_at: string (required, immutable, <= 50 chars)
+    //   - wishlist: list (optional, <= 100 items)
+    //   - enquiries_viewed_at: string (optional, <= 50 chars)
+    //
+    // Collection: concerts
+    // Document ID: {concertId}
+    // Fields:
+    //   - id: string (required, 1..100 chars)
+    //   - title: string (required, 1..200 chars)
+    //   - artist_id: string (required, 1..100 chars)
+    //   - artist_name: string (required, 1..150 chars)
+    //   - venue_name: string (required, 1..200 chars)
+    //   - city: string (required, 1..100 chars)
+    //   - address: string (required, 1..300 chars)
+    //   - description: string (required, 1..2000 chars)
+    //   - poster_url: string (required, 1..500 chars)
+    //   - date: string (required, 1..50 chars)
+    //   - end_date: string (optional, 1..50 chars)
+    //   - genre: string (required, 1..100 chars)
+    //   - popularity: number (optional, 0..1000)
+    //   - is_sample: bool (optional)
+    //   - categories: list (required, 1..20 items)
+    //   - min_price: number (optional, >= 0)
+    //   - total_seats: number (optional, >= 0)
+    //   - available_count: number (required, 0..50000)
+    //   - booked: number (optional, 0..50000)
+    //   - occupied_seats: list (required, <= 50000 items)
+    //
+    // Collection: artists
+    // Document ID: {artistId}
+    // Fields:
+    //   - id: string (required, 1..100 chars)
+    //   - name: string (required, 1..150 chars)
+    //   - genre: string (required, 1..100 chars)
+    //   - bio: string (required, 1..2000 chars)
+    //   - image_url: string (required, 1..500 chars)
+    //   - followers: string (optional, <= 50 chars)
+    //   - popular_songs: list (optional, <= 50 items)
+    //   - albums: list (optional, <= 50 items)
+    //   - instagram: string (optional, <= 300 chars)
+    //   - spotify: string (optional, <= 300 chars)
+    //   - youtube: string (optional, <= 300 chars)
+    //   - concert_count: number (optional, >= 0)
+    //
+    // Collection: coupons
+    // Document ID: {couponCode}
+    // Fields:
+    //   - code: string (required, 1..50 chars)
+    //   - type: string (required, 'percent' | 'flat')
+    //   - value: number (required, > 0, <= 100000)
+    //   - min_amount: number (required, >= 0, <= 1000000)
+    //   - cap: number | null (optional, >= 0, <= 1000000)
+    //   - label: string (optional, <= 200 chars)
+    //
+    // Collection: reviews
+    // Document ID: {reviewId}
+    // Fields:
+    //   - id: string (required, immutable, 1..150 chars)
+    //   - concert_id: string (required, immutable, 1..100 chars)
+    //   - concert_title: string (optional, 1..200 chars)
+    //   - user_id: string (required, immutable, == request.auth.uid on create)
+    //   - user_name: string (required, 1..100 chars)
+    //   - rating: number (required, 1..5)
+    //   - comment: string (required, 10..500 chars)
+    //   - created_at: string (required, immutable, 1..50 chars)
+    //   - updated_at: string (optional, 1..50 chars)
+    //
+    // Collection: bookings
+    // Document ID: {bookingId}
+    // Fields:
+    //   - id: string (required, immutable, 1..100 chars)
+    //   - ref: string (required, immutable, 1..50 chars)
+    //   - user_id: string (required, immutable, == request.auth.uid on create)
+    //   - customer_name: string (required, 1..100 chars)
+    //   - concert_id: string (required, immutable, 1..100 chars)
+    //   - concert_title: string (required, 1..200 chars)
+    //   - artist_name: string (required, 1..150 chars)
+    //   - poster_url: string (required, 1..500 chars)
+    //   - venue_name: string (required, 1..200 chars)
+    //   - city: string (required, 1..100 chars)
+    //   - date: string (required, 1..50 chars)
+    //   - seats: list (required, 1..10 items)
+    //   - subtotal: number (required, >= 0)
+    //   - fee: number (required, >= 0)
+    //   - tax: number (required, >= 0)
+    //   - discount: number (required, >= 0)
+    //   - coupon_code: string | null (optional, <= 50 chars)
+    //   - total: number (required, >= 0)
+    //   - status: string (required, 'pending' | 'confirmed' | 'cancelled' | 'failed')
+    //   - hold_expires_at: string | null (optional, <= 50 chars)
+    //   - created_at: string (required, immutable, 1..50 chars)
+    //   - paid_at: string | null (optional, <= 50 chars)
+    //   - tickets: list (required, <= 10 items)
+    //   - payment_method: string | null (optional, <= 100 chars)
+    //   - payment_txn: string | null (optional, <= 100 chars)
+    //   - payment_card_id: string | null (optional, <= 100 chars)
+    //   - payment_refunded: bool (optional)
+    //   - refund_status: string | null (optional, <= 200 chars)
+    //
+    // Collection: notifications
+    // Document ID: {notificationId}
+    // Fields:
+    //   - id: string (required, immutable, 1..100 chars)
+    //   - user_id: string (required, immutable, 1..128 chars)
+    //   - type: string (required, 1..50 chars)
+    //   - title: string (required, 1..200 chars)
+    //   - message: string (required, 1..500 chars)
+    //   - read: bool (required)
+    //   - created_at: string (required, immutable, 1..50 chars)
+    //
+    // Collection: enquiries
+    // Document ID: {enquiryId}
+    // Fields:
+    //   - id: string (required, immutable, 1..100 chars)
+    //   - reference: string (required, immutable, 1..50 chars)
+    //   - full_name: string (required, 2..100 chars)
+    //   - business_name: string (optional, <= 150 chars)
+    //   - email: string (required, valid email, <= 254 chars)
+    //   - phone: string (optional, <= 20 chars)
+    //   - event_name: string (optional, <= 200 chars)
+    //   - enquiry_type: string (optional, 'concert' | 'stall' | 'general')
+    //   - stalls: number | null (optional, 1..20)
+    //   - stall_category: string | null (optional, <= 100 chars)
+    //   - product_description: string | null (optional, <= 1000 chars)
+    //   - power_required: bool (optional)
+    //   - tables_required: number (optional, 0..20)
+    //   - message: string (required, 10..2000 chars)
+    //   - status: string (required, 'received' | 'contacted' | 'approved' | 'closed')
+    //   - created_at: string (required, immutable, 1..50 chars)
+    //
+    // Collection: demo_cards
+    // Document ID: {cardId}
+    // Fields:
+    //   - id: string (required, immutable, 1..100 chars)
+    //   - user_id: string (required, immutable, 1..128 chars)
+    //   - bank: string (required, 'HDFC Bank' | 'ICICI Bank' | 'State Bank of India' | 'Axis Bank')
+    //   - card_type: string (required, 'credit' | 'debit')
+    //   - first_name: string (required, 1..50 chars)
+    //   - last_name: string (required, 1..50 chars)
+    //   - holder_name: string (required, 1..100 chars)
+    //   - number: string (required, immutable, 16 chars)
+    //   - cvv: string (required, immutable, 3..4 chars)
+    //   - expiry: string (required, immutable, 5 chars)
+    //   - pin: string (required, immutable, 4 chars)
+    //   - spending_limit: number (required, immutable, > 0, <= 1000000)
+    //   - amount_spent: number (required, >= 0, <= 1000000)
+    //   - available_balance: number (required, >= 0, <= 1000000)
+    //   - active: bool (required)
+    //   - created_at: string (required, immutable, 1..50 chars)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function userDocExists() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return userDocExists() && getUserRole() == 'admin';
+    }
+
+    function isCardManager() {
+      return userDocExists() && getUserRole() == 'card_manager';
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validOptionalStr(data, field, minLen, maxLen) {
+      return !(field in data) || validStr(data[field], minLen, maxLen);
+    }
+
+    function validNullableStr(data, field, minLen, maxLen) {
+      return !(field in data) || data[field] == null || validStr(data[field], minLen, maxLen);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(['id', 'full_name', 'email', 'mobile', 'role', 'created_at']) &&
+        hasOnlyAllowedFields([
+          'id', 'full_name', 'email', 'mobile', 'role',
+          'created_at', 'wishlist', 'enquiries_viewed_at'
+        ]) &&
+        validStr(data.id, 1, 128) &&
+        validStr(data.full_name, 2, 100) &&
+        isValidEmail(data.email) &&
+        validStr(data.mobile, 10, 20) &&
+        data.role in ['customer', 'admin', 'card_manager'] &&
+        validStr(data.created_at, 1, 50) &&
+        (!('wishlist' in data) || isValidList(data.wishlist, 100)) &&
+        validOptionalStr(data, 'enquiries_viewed_at', 1, 50);
+    }
+
+    function isValidConcert(data) {
+      return hasRequiredFields([
+          'id', 'title', 'artist_id', 'artist_name', 'venue_name',
+          'city', 'address', 'description', 'poster_url', 'date',
+          'genre', 'categories', 'available_count', 'occupied_seats'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'title', 'artist_id', 'artist_name', 'venue_name',
+          'city', 'address', 'description', 'poster_url', 'date',
+          'end_date', 'genre', 'popularity', 'is_sample', 'categories',
+          'min_price', 'total_seats', 'available_count', 'booked', 'occupied_seats'
+        ]) &&
+        validStr(data.id, 1, 100) &&
+        validStr(data.title, 1, 200) &&
+        validStr(data.artist_id, 1, 100) &&
+        validStr(data.artist_name, 1, 150) &&
+        validStr(data.venue_name, 1, 200) &&
+        validStr(data.city, 1, 100) &&
+        validStr(data.address, 1, 300) &&
+        validStr(data.description, 1, 2000) &&
+        validStr(data.poster_url, 1, 500) &&
+        validStr(data.date, 1, 50) &&
+        validOptionalStr(data, 'end_date', 1, 50) &&
+        validStr(data.genre, 1, 100) &&
+        (!('popularity' in data) || (data.popularity is number && data.popularity >= 0 && data.popularity <= 1000)) &&
+        (!('is_sample' in data) || data.is_sample is bool) &&
+        data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 20 &&
+        (!('min_price' in data) || (data.min_price is number && data.min_price >= 0)) &&
+        (!('total_seats' in data) || (data.total_seats is number && data.total_seats >= 0 && data.total_seats <= 50000)) &&
+        data.available_count is number && data.available_count >= 0 && data.available_count <= 50000 &&
+        (!('booked' in data) || (data.booked is number && data.booked >= 0 && data.booked <= 50000)) &&
+        isValidList(data.occupied_seats, 50000);
+    }
+
+    function isValidConcertSeatUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'occupied_seats', 'available_count', 'booked'
+        ]) &&
+        isValidList(request.resource.data.occupied_seats, 50000) &&
+        request.resource.data.available_count is number &&
+        request.resource.data.available_count >= 0 &&
+        request.resource.data.available_count <= 50000 &&
+        (!('booked' in request.resource.data) || (
+          request.resource.data.booked is number &&
+          request.resource.data.booked >= 0 &&
+          request.resource.data.booked <= 50000
+        ));
+    }
+
+    function isValidArtist(data) {
+      return hasRequiredFields(['id', 'name', 'genre', 'bio', 'image_url']) &&
+        hasOnlyAllowedFields([
+          'id', 'name', 'genre', 'bio', 'image_url', 'followers',
+          'popular_songs', 'albums', 'instagram', 'spotify', 'youtube', 'concert_count'
+        ]) &&
+        validStr(data.id, 1, 100) &&
+        validStr(data.name, 1, 150) &&
+        validStr(data.genre, 1, 100) &&
+        validStr(data.bio, 1, 2000) &&
+        validStr(data.image_url, 1, 500) &&
+        validOptionalStr(data, 'followers', 0, 50) &&
+        (!('popular_songs' in data) || isValidList(data.popular_songs, 50)) &&
+        (!('albums' in data) || isValidList(data.albums, 50)) &&
+        validOptionalStr(data, 'instagram', 0, 300) &&
+        validOptionalStr(data, 'spotify', 0, 300) &&
+        validOptionalStr(data, 'youtube', 0, 300) &&
+        (!('concert_count' in data) || (data.concert_count is number && data.concert_count >= 0));
+    }
+
+    function isValidCoupon(data) {
+      return hasRequiredFields(['code', 'type', 'value', 'min_amount']) &&
+        hasOnlyAllowedFields(['code', 'type', 'value', 'min_amount', 'cap', 'label']) &&
+        validStr(data.code, 1, 50) &&
+        data.type in ['percent', 'flat'] &&
+        data.value is number && data.value > 0 && data.value <= 100000 &&
+        data.min_amount is number && data.min_amount >= 0 && data.min_amount <= 1000000 &&
+        (!('cap' in data) || data.cap == null || (data.cap is number && data.cap >= 0 && data.cap <= 1000000)) &&
+        validOptionalStr(data, 'label', 0, 200);
+    }
+
+    function isValidReview(data) {
+      return hasRequiredFields(['id', 'concert_id', 'user_id', 'user_name', 'rating', 'comment', 'created_at']) &&
+        hasOnlyAllowedFields([
+          'id', 'concert_id', 'concert_title', 'user_id', 'user_name',
+          'rating', 'comment', 'created_at', 'updated_at'
+        ]) &&
+        validStr(data.id, 1, 150) &&
+        validStr(data.concert_id, 1, 100) &&
+        validOptionalStr(data, 'concert_title', 1, 200) &&
+        validStr(data.user_id, 1, 128) &&
+        validStr(data.user_name, 1, 100) &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        validStr(data.comment, 10, 500) &&
+        validStr(data.created_at, 1, 50) &&
+        validOptionalStr(data, 'updated_at', 1, 50);
+    }
+
+    function isValidBooking(data) {
+      return hasRequiredFields([
+          'id', 'ref', 'user_id', 'customer_name', 'concert_id',
+          'concert_title', 'artist_name', 'poster_url', 'venue_name',
+          'city', 'date', 'seats', 'subtotal', 'fee', 'tax', 'discount',
+          'total', 'status', 'created_at', 'tickets'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'ref', 'user_id', 'customer_name', 'concert_id',
+          'concert_title', 'artist_name', 'poster_url', 'venue_name',
+          'city', 'date', 'seats', 'subtotal', 'fee', 'tax', 'discount',
+          'coupon_code', 'total', 'status', 'hold_expires_at', 'created_at',
+          'paid_at', 'tickets', 'payment_method', 'payment_txn',
+          'payment_card_id', 'payment_refunded', 'refund_status'
+        ]) &&
+        validStr(data.id, 1, 100) &&
+        validStr(data.ref, 1, 50) &&
+        validStr(data.user_id, 1, 128) &&
+        validStr(data.customer_name, 1, 100) &&
+        validStr(data.concert_id, 1, 100) &&
+        validStr(data.concert_title, 1, 200) &&
+        validStr(data.artist_name, 1, 150) &&
+        validStr(data.poster_url, 1, 500) &&
+        validStr(data.venue_name, 1, 200) &&
+        validStr(data.city, 1, 100) &&
+        validStr(data.date, 1, 50) &&
+        data.seats is list && data.seats.size() >= 1 && data.seats.size() <= 10 &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.fee is number && data.fee >= 0 &&
+        data.tax is number && data.tax >= 0 &&
+        data.discount is number && data.discount >= 0 &&
+        validNullableStr(data, 'coupon_code', 1, 50) &&
+        data.total is number && data.total >= 0 &&
+        data.status in ['pending', 'confirmed', 'cancelled', 'failed'] &&
+        validNullableStr(data, 'hold_expires_at', 1, 50) &&
+        validStr(data.created_at, 1, 50) &&
+        validNullableStr(data, 'paid_at', 1, 50) &&
+        isValidList(data.tickets, 10) &&
+        validNullableStr(data, 'payment_method', 1, 100) &&
+        validNullableStr(data, 'payment_txn', 1, 100) &&
+        validNullableStr(data, 'payment_card_id', 1, 100) &&
+        (!('payment_refunded' in data) || data.payment_refunded is bool) &&
+        validNullableStr(data, 'refund_status', 1, 200);
+    }
+
+    function isValidNotification(data) {
+      return hasRequiredFields(['id', 'user_id', 'type', 'title', 'message', 'read', 'created_at']) &&
+        hasOnlyAllowedFields(['id', 'user_id', 'type', 'title', 'message', 'read', 'created_at']) &&
+        validStr(data.id, 1, 100) &&
+        validStr(data.user_id, 1, 128) &&
+        validStr(data.type, 1, 50) &&
+        validStr(data.title, 1, 200) &&
+        validStr(data.message, 1, 500) &&
+        data.read is bool &&
+        validStr(data.created_at, 1, 50);
+    }
+
+    function isValidEnquiry(data) {
+      return hasRequiredFields(['id', 'reference', 'full_name', 'email', 'message', 'status', 'created_at']) &&
+        hasOnlyAllowedFields([
+          'id', 'reference', 'full_name', 'business_name', 'email', 'phone',
+          'event_name', 'enquiry_type', 'stalls', 'stall_category',
+          'product_description', 'power_required', 'tables_required',
+          'message', 'status', 'created_at'
+        ]) &&
+        validStr(data.id, 1, 100) &&
+        validStr(data.reference, 1, 50) &&
+        validStr(data.full_name, 2, 100) &&
+        validOptionalStr(data, 'business_name', 1, 150) &&
+        isValidEmail(data.email) &&
+        validOptionalStr(data, 'phone', 8, 20) &&
+        validOptionalStr(data, 'event_name', 1, 200) &&
+        (!('enquiry_type' in data) || data.enquiry_type in ['concert', 'stall', 'general']) &&
+        (!('stalls' in data) || data.stalls == null || (data.stalls is number && data.stalls >= 1 && data.stalls <= 20)) &&
+        validNullableStr(data, 'stall_category', 1, 100) &&
+        validNullableStr(data, 'product_description', 1, 1000) &&
+        (!('power_required' in data) || data.power_required is bool) &&
+        (!('tables_required' in data) || (data.tables_required is number && data.tables_required >= 0 && data.tables_required <= 20)) &&
+        validStr(data.message, 10, 2000) &&
+        data.status in ['received', 'contacted', 'approved', 'closed'] &&
+        validStr(data.created_at, 1, 50);
+    }
+
+    function isValidDemoCard(data) {
+      return hasRequiredFields([
+          'id', 'user_id', 'bank', 'card_type', 'first_name', 'last_name',
+          'holder_name', 'number', 'cvv', 'expiry', 'pin',
+          'spending_limit', 'amount_spent', 'available_balance', 'active', 'created_at'
+        ]) &&
+        hasOnlyAllowedFields([
+          'id', 'user_id', 'bank', 'card_type', 'first_name', 'last_name',
+          'holder_name', 'number', 'cvv', 'expiry', 'pin',
+          'spending_limit', 'amount_spent', 'available_balance', 'active', 'created_at'
+        ]) &&
+        validStr(data.id, 1, 100) &&
+        validStr(data.user_id, 1, 128) &&
+        data.bank in ['HDFC Bank', 'ICICI Bank', 'State Bank of India', 'Axis Bank'] &&
+        data.card_type in ['credit', 'debit'] &&
+        validStr(data.first_name, 1, 50) &&
+        validStr(data.last_name, 1, 50) &&
+        validStr(data.holder_name, 1, 100) &&
+        validStr(data.number, 16, 16) &&
+        validStr(data.cvv, 3, 4) &&
+        validStr(data.expiry, 5, 5) &&
+        validStr(data.pin, 4, 4) &&
+        data.spending_limit is number && data.spending_limit > 0 && data.spending_limit <= 1000000 &&
+        data.amount_spent is number && data.amount_spent >= 0 && data.amount_spent <= data.spending_limit &&
+        data.available_balance is number && data.available_balance >= 0 && data.available_balance <= data.spending_limit &&
+        data.active is bool &&
+        validStr(data.created_at, 1, 50);
+    }
+
+    function isValidDemoCardBalanceUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'amount_spent', 'available_balance'
+        ]) &&
+        request.resource.data.amount_spent is number &&
+        request.resource.data.amount_spent >= 0 &&
+        request.resource.data.amount_spent <= resource.data.spending_limit &&
+        request.resource.data.available_balance is number &&
+        request.resource.data.available_balance >= 0 &&
+        request.resource.data.available_balance <= resource.data.spending_limit;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. users/{uid}
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        request.resource.data.id == uid &&
+        request.resource.data.role == 'customer';
+      allow update: if (
+        isOwner(uid) &&
+        isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['role', 'id', 'created_at'])
+      ) || (
+        isAdmin() &&
+        isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'created_at'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 2. concerts/{concertId}
+    match /concerts/{concertId} {
+      allow read: if true;
+      allow create: if isAdmin() && isValidConcert(request.resource.data);
+      allow update: if (isAdmin() && isValidConcert(request.resource.data)) ||
+        (isAuthenticated() && isValidConcertSeatUpdate());
+      allow delete: if isAdmin();
+    }
+
+    // 3a. artists/{artistId}
+    match /artists/{artistId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidArtist(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 3b. coupons/{couponCode}
+    match /coupons/{couponCode} {
+      allow read: if true;
+      allow create, update: if isAdmin() && isValidCoupon(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // 4. reviews/{reviewId}
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() &&
+        isValidReview(request.resource.data) &&
+        request.resource.data.user_id == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        isValidReview(request.resource.data) &&
+        resource.data.user_id == request.auth.uid &&
+        areImmutableFieldsUnchanged(['id', 'user_id', 'concert_id', 'created_at']);
+      allow delete: if isAdmin();
+    }
+
+    // 5. bookings/{bookingId}
+    match /bookings/{bookingId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.user_id == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() &&
+        isValidBooking(request.resource.data) &&
+        request.resource.data.user_id == request.auth.uid &&
+        request.resource.data.status == 'pending';
+      allow update: if isAuthenticated() &&
+        isValidBooking(request.resource.data) &&
+        (resource.data.user_id == request.auth.uid || isAdmin()) &&
+        areImmutableFieldsUnchanged(['id', 'ref', 'user_id', 'concert_id', 'created_at']);
+      allow delete: if false;
+    }
+
+    // 6. notifications/{notificationId}
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.user_id == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        (request.resource.data.user_id == request.auth.uid || isAdmin());
+      allow update: if isAuthenticated() &&
+        isValidNotification(request.resource.data) &&
+        (resource.data.user_id == request.auth.uid || isAdmin()) &&
+        areImmutableFieldsUnchanged(['id', 'user_id', 'created_at']);
+      allow delete: if false;
+    }
+
+    // 7. enquiries/{enquiryId}
+    match /enquiries/{enquiryId} {
+      allow create: if isValidEnquiry(request.resource.data) &&
+        request.resource.data.status == 'received';
+      allow read: if isAdmin();
+      allow update: if isAdmin() &&
+        isValidEnquiry(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id', 'reference', 'created_at']);
+      allow delete: if isAdmin();
+    }
+
+    // 8. demo_cards/{cardId}
+    match /demo_cards/{cardId} {
+      allow read: if isAuthenticated() && (
+        resource.data.active == true ||
+        resource.data.user_id == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isCardManager() &&
+        isValidDemoCard(request.resource.data) &&
+        request.resource.data.user_id == request.auth.uid;
+      allow update: if (
+        isCardManager() &&
+        resource.data.user_id == request.auth.uid &&
+        isValidDemoCard(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'id', 'user_id', 'number', 'cvv', 'expiry',
+          'pin', 'spending_limit', 'created_at'
+        ])
+      ) || (
+        isAuthenticated() &&
+        resource.data.active == true &&
+        isValidDemoCardBalanceUpdate()
+      );
+      allow delete: if false;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

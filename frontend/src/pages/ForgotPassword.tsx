@@ -16,6 +16,7 @@ export default function ForgotPassword() {
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [hint, setHint] = useState("");
+  const [emailSent, setEmailSent] = useState(false);
 
   const forgotMutation = useMutation({
     mutationFn: () =>
@@ -23,6 +24,11 @@ export default function ForgotPassword() {
         email,
       }),
     onSuccess: (res) => {
+      if (import.meta.env.VITE_USE_FIREBASE === "true" && res.simulated_code === null) {
+        setEmailSent(true);
+        toast.success(res.message);
+        return;
+      }
       setHint(res.simulated_code ?? "");
       setStep(2);
       toast.info(res.message);
@@ -51,9 +57,23 @@ export default function ForgotPassword() {
           <KeyRound className="size-5 text-white" />
         </span>
         <h1 className="mt-4 font-heading text-2xl font-bold text-white">Reset your password</h1>
-        <p className="mt-1 text-sm text-slate-400">Simulated verification — no email is sent.</p>
+        <p className="mt-1 text-sm text-slate-400">
+          {import.meta.env.VITE_USE_FIREBASE === "true"
+            ? "We will send a password reset link to your email."
+            : "Simulated verification — no email is sent."}
+        </p>
 
-        {step === 1 ? (
+        {emailSent ? (
+          <div className="mt-6 space-y-4">
+            <p className="rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">
+              A password reset link has been sent to <span className="font-semibold">{email}</span>.
+              Follow the link in your inbox, then sign in with your new password.
+            </p>
+            <Button asChild className="w-full bg-gradient-to-r from-violet-500 to-cyan-400 py-5 text-white">
+              <Link to="/login">Back to sign in</Link>
+            </Button>
+          </div>
+        ) : step === 1 ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
