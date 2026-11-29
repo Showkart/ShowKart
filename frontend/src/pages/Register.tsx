@@ -40,7 +40,7 @@ export default function Register() {
   const registerMutation = useMutation({
     mutationFn: () => apiPost<User>("/auth/register", form),
     onSuccess: async (user) => {
-      await beginSession();
+      await beginSession(user);
       toast.success(`Welcome to ShowKart, ${user.full_name.split(" ")[0]}!`);
       navigate("/dashboard", { replace: true });
     },

@@ -34,7 +34,7 @@ export default function Login() {
   const loginMutation = useMutation({
     mutationFn: (body: { email: string; password: string }) => apiPost<User>("/auth/login", body),
     onSuccess: async (user) => {
-      await beginSession();
+      await beginSession(user);
       toast.success(`Welcome back, ${user.full_name.split(" ")[0]}!`);
       navigate(user.role === "admin" ? "/admin" : user.role === "card_manager" ? "/cards" : next, {
         replace: true,

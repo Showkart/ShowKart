@@ -31,9 +31,14 @@ export function useMe() {
 export function useSession() {
   const qc = useQueryClient();
   return {
-    beginSession: async () => {
-      await qc.cancelQueries();
-      await qc.resetQueries();
+    beginSession: async (user: User) => {
+      // Do not await a reset of every active query here. In Firebase mode some
+      // Firestore reads are long-lived, which left a successful sign-in or
+      // registration button in its loading state indefinitely. The auth
+      // endpoint has already returned the authoritative user, so publish it
+      // immediately; route-specific queries will fetch when their screens mount.
+      await qc.cancelQueries({ queryKey: ["me"] });
+      qc.setQueryData(["me"], user);
     },
     endSession: async () => {
       await apiPost("/auth/logout");
